@@ -1,0 +1,32 @@
+name: osv-fix-check
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: base, repo: google/osv-scanner, ref: 39c075afd740cfff8a573a85e51547500e22147d}
+          - {name: fix, repo: viftode4/osv-scanner, ref: fix-disablecolors-race}
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: test
+        run: |
+          set +e
+          mkdir -p out
+          git clone https://github.com/${{ matrix.repo }} src
+          cd src && git checkout ${{ matrix.ref }} && (git rev-parse HEAD; go version) > ../out/${{ matrix.name }}.sha
+          go vet ./internal/output/... ./internal/reporter/... ./cmd/osv-scanner/mcp/... > ../out/${{ matrix.name }}.vet 2>&1
+          timeout 6000 go test -race -count=3 -timeout 25m ./... > ../out/${{ matrix.name }}.log 2>&1
+          echo "EXIT $?" >> ../out/${{ matrix.name }}.log
+          grep -c "WARNING: DATA RACE" ../out/${{ matrix.name }}.log > ../out/${{ matrix.name }}.races
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
