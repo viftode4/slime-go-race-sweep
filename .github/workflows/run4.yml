@@ -1,0 +1,121 @@
+name: go-race-sweep4
+on: workflow_dispatch
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - GoogleCloudPlatform/microservices-demo
+          - google/ax
+          - google/gopacket
+          - GoogleCloudPlatform/golang-samples
+          - google/differential-privacy
+          - google/osv.dev
+          - google/gapid
+          - google/yamlfmt
+          - GoogleCloudPlatform/cloud-builders
+          - google/nftables
+          - GoogleCloudPlatform/cloud-builders-community
+          - googleapis/go-genai
+          - GoogleCloudPlatform/buildpacks
+          - GoogleCloudPlatform/cloud-foundation-toolkit
+          - google/agi
+          - google/fscrypt
+          - google/go-licenses
+          - google/gousb
+          - google/logger
+          - google/kctf
+          - google/go-tpm
+          - google/kube-startup-cpu-boost
+          - googleapis/go-genproto
+          - GoogleCloudPlatform/cloud-run-button
+          - google/triage-party
+          - google/gke-policy-automation
+          - google/licensecheck
+          - google/safebrowsing
+          - google/buzzer
+          - google/deps.dev
+          - google/go-attestation
+          - google/go-replayers
+          - google/kf
+          - google/keep-sorted
+          - GoogleCloudPlatform/k8s-stackdriver
+          - google/safehtml
+          - GoogleCloudPlatform/cluster-toolkit
+          - GoogleCloudPlatform/esp-v2
+          - googleapis/gapic-generator-go
+          - google/chrome-ssh-agent
+          - GoogleContainerTools/config-sync
+          - google/inverting-proxy
+          - GoogleCloudPlatform/secrets-store-csi-driver-provider-gcp
+          - GoogleCloudPlatform/protoc-gen-bq-schema
+          - google/go-tika
+          - GoogleCloudPlatform/container-engine-accelerators
+          - google/der-ascii
+          - GoogleCloudPlatform/compute-image-tools
+          - GoogleCloudPlatform/elcarro-oracle-operator
+          - google/abfs
+          - GoogleCloudPlatform/testgrid
+          - GoogleCloudPlatform/ops-agent
+          - google/dnsmasq_exporter
+          - googleapis/gapic-showcase
+          - GoogleCloudPlatform/gke-autoneg-controller
+          - google/trillian-examples
+          - GoogleCloudPlatform/gke-mcp
+          - GoogleCloudPlatform/guest-agent
+          - GoogleCloudPlatform/gcs-fuse-csi-driver
+          - google/googlesre
+          - GoogleCloudPlatform/solution-acceleration-toolkit
+          - GoogleCloudPlatform/cloud-build-notifiers
+          - GoogleCloudPlatform/spanner-migration-tool
+          - GoogleCloudPlatform/pi-delivery
+          - google/safetext
+          - google/go-dap
+          - google/note-maps
+          - google/hashr
+          - GoogleCloudPlatform/terraform-google-conversion
+          - google/rpmpack
+          - google/winops
+          - GoogleCloudPlatform/k8s-cluster-bundle
+          - GoogleCloudPlatform/cloud-sql-proxy-operator
+          - google/localtoast
+          - google/cql
+          - google/certtostore
+          - google/fswalker
+          - google/container-explorer
+          - google/safeopen
+          - google/cabbie
+          - GoogleContainerTools/container-debug-support
+          - GoogleCloudPlatform/cloud-run-hello
+          - google/code-review-bot
+          - google/go-tdx-guest
+          - GoogleCloudPlatform/opentelemetry-cloud-run
+          - GoogleCloudPlatform/osconfig
+          - GoogleCloudPlatform/gke-poc-toolkit
+          - google/webrisk
+          - GoogleCloudPlatform/opentelemetry-operations-collector
+          - GoogleCloudPlatform/konlet
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: clone and test
+        run: |
+          set +e
+          name=$(echo "${{ matrix.repo }}" | tr / _)
+          mkdir -p out
+          git clone --depth 1 https://github.com/${{ matrix.repo }} src
+          (cd src && git rev-parse HEAD && go version) > out/$name.sha 2>&1
+          cd src
+          timeout 1800 go test -race -count=3 -timeout 15m ./... 2>&1 | head -c 4000000 > ../out/$name.log
+          echo "EXIT" >> ../out/$name.log
+          grep -c "WARNING: DATA RACE" ../out/$name.log > ../out/$name.races
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ strategy.job-index }}-race4
+          path: out
