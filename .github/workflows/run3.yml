@@ -1,0 +1,47 @@
+name: go-race-sweep3
+on: workflow_dispatch
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - GoogleContainerTools/skaffold
+          - google/go-cloud
+          - google/pprof
+          - google/adk-go
+          - google/mangle
+          - google/starlark-go
+          - GoogleContainerTools/container-structure-test
+          - google/go-jsonnet
+          - GoogleCloudPlatform/cloud-sql-proxy
+          - GoogleCloudPlatform/berglas
+          - google/oss-rebuild
+          - google/oauth2l
+          - GoogleCloudPlatform/functions-framework-go
+          - googleapis/gax-go
+          - googleapis/api-linter
+          - google/capslock
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: clone and test
+        run: |
+          set +e
+          name=$(echo "${{ matrix.repo }}" | tr / _)
+          mkdir -p out
+          git clone --depth 1 https://github.com/${{ matrix.repo }} src
+          (cd src && git rev-parse HEAD && go version) > out/$name.sha 2>&1
+          cd src
+          timeout 6000 go test -race -count=3 -timeout 25m ./... > ../out/$name.log 2>&1
+          echo "EXIT $?" >> ../out/$name.log
+          grep -c "WARNING: DATA RACE" ../out/$name.log > ../out/$name.races
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ strategy.job-index }}-race3
+          path: out
